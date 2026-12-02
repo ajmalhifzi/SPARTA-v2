@@ -1,11 +1,12 @@
 <!DOCTYPE html><html lang="ms"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="description" content="Pratonton SPARTA, Sistem Pengurusan Projek Tahun Akhir, Kolej Vokasional Sungai Petani 1.">
+<link rel="icon" type="image/png" href="{{ asset('images/sparta-logo.png') }}">
 <title>{{ $title ?? 'Log masuk' }} | SPARTA</title>@vite(['resources/css/app.css','resources/js/app.js'])
 </head><body x-data="{ menuOpen: false }">
 <a class="skip-link" href="#main">Langkau ke kandungan</a>
 @if(($page ?? '') !== 'login')
 <aside id="document-navigation" class="sidebar" :class="{'is-open':menuOpen}" aria-label="Navigasi buku log">
-<div class="brand"><span class="brand-mark" aria-hidden="true">S</span><div><div class="brand-name">SPARTA</div><div class="brand-sub">Sistem Pengurusan Projek Tahun Akhir</div></div></div>
+<div class="brand"><img class="brand-mark" src="{{ asset('images/sparta-logo.png') }}" alt="Logo SPARTA" width="64" height="64"><div><div class="brand-name">SPARTA</div><div class="brand-sub">Sistem Pengurusan Projek Tahun Akhir</div></div></div>
 <div class="semester-tag"><span>Projek Tahun Akhir</span><span>SPARTA</span></div>
 <nav aria-label="Kandungan dokumen">
 @if(session('actor.role')==='supervisor')<a class="nav-item {{ $page==='projects'?'active':'' }}" href="{{ route('projects') }}" @if($page==='projects') aria-current="page" @endif><x-icon name="folders"/>Projek seliaan</a>@endif

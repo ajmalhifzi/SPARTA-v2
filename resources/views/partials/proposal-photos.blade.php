@@ -10,7 +10,7 @@
 <template x-if="previews[{{ $i }}]"><img :src="previews[{{ $i }}]" alt="Pratonton foto dipilih" style="width:100%;max-height:260px;object-fit:contain"></template>
 @unless($readonly)<input id="photo-{{ $i }}" type="file" name="photos[{{ $i }}][image]" accept="image/jpeg,image/png,image/webp" @change="preview($event,{{ $i }})"><p class="field-hint">JPG, PNG atau WebP, sehingga 10 MB. Simpan draf untuk menyimpan foto dan pautan.</p>@endunless
 @error('photos.'.$i.'.image')<p class="field-error">{{ $message }}</p>@enderror
-</div><div><x-field :name="'photos['.$i.'][caption]'" label="Keterangan foto" type="textarea" :value="$photos[$i]['caption']??''" :readonly="$readonly"/>
+</div><div><x-review-field :record="$record" :project="$project" :review-key="'photo-'.$i" :name="'photos['.$i.'][caption]'" label="Keterangan foto" :value="$photos[$i]['caption']??''" :readonly="$readonly"/>
 <div class="field mt-4"><label for="link-{{ $i }}">Pautkan ke bahagian</label><select id="link-{{ $i }}" name="photos[{{ $i }}][linked_section]" @disabled($readonly)><option value="">Tiada pautan</option>@foreach(config('logbook.sections') as $n=>$label)@if($n!==13)<option value="{{ $n }}" @selected((string)old('photos.'.$i.'.linked_section',$photos[$i]['linked_section']??'')===(string)$n)>{{ $n }}. {{ $label }}</option>@endif @endforeach</select></div></div></div>
 </section>
 @endfor

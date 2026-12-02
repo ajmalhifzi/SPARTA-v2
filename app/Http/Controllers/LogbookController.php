@@ -59,7 +59,7 @@ class LogbookController extends Controller
         $project=$this->canonicalProject($project);
         $record = $this->records->get($project,session('actor'));
         abort_unless(in_array($page,['profile','proposal','schedule','meeting','evaluation']),404);
-        abort_unless(session('actor.role')===($page==='evaluation'?'supervisor':'student'),403);
+        abort_unless(session('actor.role')===($page==='evaluation'?'supervisor':'student') || ($page==='meeting' && $request->input('action')==='approve' && session('actor.role')==='supervisor'),403);
         $meetingsKey = $phase===2 ? 'meetings_pta2' : 'meetings';
         $record[$meetingsKey] ??= [];
         $query=[];
@@ -78,7 +78,9 @@ class LogbookController extends Controller
         } elseif ($page==='proposal') {
             $data=$request->validate(['section'=>'required|integer|between:1,13','content'=>'nullable|string','project.programme_name'=>'nullable|string','project.course_code'=>'nullable|string','project.project_title'=>'nullable|string','attachment'=>'nullable|file|mimes:pdf,png,jpg,jpeg|max:10240']);
             $n=(int)$data['section'];
-            if ($n!==13) $record['sections'][$n]=$data['content']??'';
+            if ($n!==13) {
+                $record['sections'][$n] = \App\Support\TextReview::studentEdit($request, $record, 'proposal-'.$n, $record['sections'][$n] ?? '', $data['content'] ?? '');
+            }
             if ($n===13) {
                 $photos=$request->validate(['photos'=>'nullable|array','photos.*.caption'=>'nullable|string','photos.*.linked_section'=>'nullable|integer|between:1,12','photos.*.image'=>'nullable|image|mimes:jpg,jpeg,png,webp|max:10240']);
                 foreach ($photos['photos']??[] as $i=>$photo) {
@@ -89,7 +91,7 @@ class LogbookController extends Controller
                         $existing=['path'=>$file->store('demo-attachments/'.session()->getId(),'local'),'name'=>$file->getClientOriginalName(),'is_photo'=>true];
                     }
                     if ($existing) {
-                        $existing['caption']=$photo['caption']??'';
+                        $existing['caption']=\App\Support\TextReview::studentEdit($request, $record, 'photo-'.$i, $record['attachments'][13][$i]['caption'] ?? '', $photo['caption'] ?? '');
                         $existing['linked_section']=isset($photo['linked_section'])?(int)$photo['linked_section']:null;
                         if (!empty($existing['is_photo'])) $record['attachments'][13][$i]=$existing;
                     } elseif (!empty($photo['caption']) || !empty($photo['linked_section'])) {
@@ -106,12 +108,34 @@ class LogbookController extends Controller
         } elseif ($page==='schedule') {
             $data=$request->validate(['meeting_date'=>'nullable|date_format:Y-m-d','activity'=>'nullable|string']);
             $n=$record[$meetingsKey] ? max(array_keys($record[$meetingsKey]))+1 : 1;
-            $record[$meetingsKey][$n]=['meeting_number'=>$n,'meeting_date'=>$data['meeting_date']??'','activity'=>$data['activity']??'','day_label'=>'','meeting_time'=>'','supervisor_name'=>$record['supervisor_name'],'department_programme'=>$record['project']['programme_name'],'discussion_summary'=>'','next_action_plan'=>''];
+            $now=now('Asia/Kuala_Lumpur');
+            $date=$data['meeting_date']??$now->toDateString();
+            $record[$meetingsKey][$n]=['meeting_number'=>$n,'meeting_date'=>$date,'activity'=>$data['activity']??'','day_label'=>\Carbon\Carbon::parse($date)->locale('ms')->dayName,'meeting_time'=>$now->format('H:i'),'supervisor_name'=>$record['supervisor_name'],'department_programme'=>'Teknologi Komputeran','discussion_summary'=>'','next_action_plan'=>''];
             $page='meeting'; $query=['meeting'=>$n];
         } elseif ($page==='meeting') {
-            $data=$request->validate(['meeting'=>'required|integer','meeting_date'=>'nullable|date_format:Y-m-d','activity'=>'nullable|string','day_label'=>'nullable|string','meeting_time'=>'nullable|date_format:H:i','supervisor_name'=>'nullable|string','department_programme'=>'nullable|string','discussion_summary'=>'nullable|string','next_action_plan'=>'nullable|string']);
-            $n=(int)$data['meeting']; abort_unless(isset($record[$meetingsKey][$n]),404); unset($data['meeting']);
-            foreach($data as $k=>$v) $record[$meetingsKey][$n][$k]=$v??'';
+            $identity=$request->validate(['meeting'=>'required|integer','action'=>['nullable',Rule::in(['draft','approve'])]]);
+            $n=(int)$identity['meeting']; abort_unless(isset($record[$meetingsKey][$n]),404);
+            $entry=&$record[$meetingsKey][$n];
+            $role=session('actor.role');
+            $approving=($identity['action']??'draft')==='approve';
+            if ($role==='student') {
+                abort_if(!empty($entry['approvals']['supervisor']),403,'Rekod yang telah diluluskan penyelia tidak boleh diubah.');
+                $data=$request->validate(['meeting_date'=>'nullable|date_format:Y-m-d','activity'=>'nullable|string','day_label'=>'nullable|string|max:40','meeting_time'=>'nullable|date_format:H:i','discussion_summary'=>'nullable|string','next_action_plan'=>'nullable|string']);
+                foreach($data as $k=>$v) {
+                    if (($entry[$k]??'')!==($v??'')) unset($entry['approvals']['student']);
+                    $entry[$k]=$v??'';
+                }
+            } else {
+                abort_unless(!empty($entry['approvals']['student']),409,'Pelajar perlu meluluskan rekod terlebih dahulu.');
+                abort_if(!empty($entry['approvals']['supervisor']),409,'Rekod telah diluluskan oleh penyelia.');
+            }
+            $entry['supervisor_name']=$record['supervisor_name'];
+            $entry['department_programme']='Teknologi Komputeran';
+            if ($approving) {
+                $name=session('actor.name');
+                $entry['approvals'][$role]=['user_id'=>session('actor.id'),'name'=>$name,'signature'=>\App\Support\SignatureName::from($name),'approved_at'=>now('Asia/Kuala_Lumpur')->toIso8601String()];
+            }
+            unset($entry);
             $query=['meeting'=>$n];
         } elseif ($page==='evaluation') {
             $data=$request->validate(['competency_decision'=>['nullable',Rule::in(['Terampil','Tidak Terampil'])],'decision_explanation'=>'nullable|string']);
@@ -122,7 +146,7 @@ class LogbookController extends Controller
         }
         $this->records->save($project,session('actor'),$record);
         $route=in_array($page,['schedule','meeting']) ? 'pta'.$phase.'.document' : 'document';
-        return redirect()->route($route,['project'=>$project,'page'=>$page]+$query)->with('success','Draf disimpan dalam sesi pratonton ini.');
+        return redirect()->route($route,['project'=>$project,'page'=>$page]+$query)->with('success',($approving??false) ? ($role==='supervisor' ? 'Kelulusan penyelia direkodkan. Rekod dikunci.' : 'Kelulusan pelajar direkodkan. Rekod boleh diedit sehingga penyelia meluluskannya.') : 'Draf disimpan dalam sesi pratonton ini.');
     }
     public function attachment(Request $request, string $project, int $section, int $index)
     {

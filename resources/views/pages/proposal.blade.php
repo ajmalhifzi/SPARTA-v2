@@ -19,7 +19,7 @@
 @endif
 @endforeach
 @if($section===10)<p class="field-hint mb-5">Rujuk Lampiran.</p>@endif
-<x-field name="content" label="Ringkasan" type="textarea" :rows="10" :value="$record['sections'][$section]" :readonly="$readonly"/>
+<x-review-field :record="$record" :project="$project" :review-key="'proposal-'.$section" label="Ringkasan" :rows="10" :value="$record['sections'][$section]" :readonly="$readonly"/>
 <div class="editor-foot"><span>Sila gunakan helaian tambahan jika ruangan tidak mencukupi.</span><span>{{ $section }} / 13</span></div>
 <div class="field mt-6"><label for="attachment">{{ $section===10 ? 'Carta Gantt / lampiran' : 'Lampiran' }}</label>@unless($readonly)<input id="attachment" name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg" aria-describedby="attachment-help"><p class="field-hint" id="attachment-help">PDF, PNG atau JPG, sehingga 10 MB. Simpan draf untuk memuat naik.</p>@endunless</div>
 @error('attachment')<p class="field-error">{{ $message }}</p>@enderror

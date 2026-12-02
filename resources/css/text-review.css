@@ -1,0 +1,18 @@
+.review-tools { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; margin:.35rem 0 .65rem }
+.review-tools button,.review-panel button { padding:.4rem .7rem; border:1px solid var(--line); border-radius:3px; background:white; color:var(--ink); font:inherit; font-size:.8rem }
+.review-tools small { color:var(--muted); font-size:.78rem }
+.review-tools .review-history-button { display:inline-grid; place-items:center; width:40px; height:40px; padding:0 }
+.review-history-button svg { width:20px; height:20px; stroke-width:1.5 }
+.review-surface { position:relative; isolation:isolate }
+.review-surface textarea { position:relative; z-index:1; background:transparent!important }
+.review-surface:has(textarea[readonly]) { background:#f2f5f6 }
+.review-surface { background:white }
+.review-mirror { position:absolute; pointer-events:none; overflow:hidden; color:transparent; white-space:pre-wrap; overflow-wrap:break-word; box-sizing:border-box; margin:0 }
+.review-mirror mark { background:#ffd2d2; color:transparent; border-bottom:2px solid #a43136 }
+.review-panel { position:absolute; z-index:5; width:min(23rem,100%); padding:.8rem; background:white; border:1px solid #bc7275; border-radius:4px; box-shadow:0 5px 18px #20324424; box-sizing:border-box }
+.review-panel label { display:block;font-weight:600;font-size:.85rem }
+.review-field .review-panel textarea { min-height:4.5rem!important; width:100%;resize:vertical;background:white!important;font:inherit;font-size:.9rem;line-height:1.4 }
+.review-panel footer { display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem }
+.review-message { color:var(--ink);font-size:.8rem }
+@media print { .review-tools,.review-panel,.review-message,.review-mirror { display:none!important } }
+

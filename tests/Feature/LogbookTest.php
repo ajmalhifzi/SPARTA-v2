@@ -90,7 +90,7 @@ class LogbookTest extends TestCase
         $this->assertCount(2,session('demo_records.projek-001.meetings'));
         $this->assertCount(1,session('demo_records.projek-001.meetings_pta2'));
         $this->get('/projek/projek-001/buku-log/pta2/evaluation')->assertNotFound();
-        $this->get('/projek/projek-001/report')->assertOk()->assertSee('Belum ada kandungan');
+        $this->get('/projek/projek-001/report')->assertOk()->assertSee('Permulaan laporan')->assertSee('PTA 2');
         $this->get('/projek/projek-001/slides')->assertOk()->assertSee('Belum ada slaid untuk PTA 1.');
         $html=$this->get('/projek/projek-001/profile')->getContent();
         $this->assertTrue(strpos($html,'>Maklumat Pelajar</span>') < strpos($html,'<summary>Buku Log'));
@@ -177,5 +177,93 @@ class LogbookTest extends TestCase
         $this->withSession($this->supervisor())->get('/projek/projek-001/slides')->assertSee('kedua.png')->assertDontSee('Pilih format dahulu');
         $this->post('/projek/projek-001/slides',['phase'=>1,'format'=>'canva','canva_url'=>'https://www.canva.com/design/no'])->assertForbidden();
         $this->get("/projek/projek-002/slides/$id/files/0")->assertNotFound();
+    }
+    public function test_report_follows_template_and_enforces_section_ownership(): void
+    {
+        $this->withSession($this->student());
+        $this->get('/projek/projek-001/report')->assertOk()->assertSee('Pengenalan')->assertSee('Kajian Literatur')->assertSee('Metodologi')->assertSee('Dapatan dan Analisis')->assertSee('Perbincangan, Cadangan dan Penambahbaikan');
+        $this->get('/projek/projek-001/report/front')->assertSee('Muka Dalam Laporan Projek')->assertSee('Pengakuan Penulis')->assertSee('Perakuan Penyelia Projek (PP)');
+        $this->get('/projek/projek-001/report/chapter-3?section=3.3.4')->assertSee('Entity Relationship Diagram (ERD)');
+        $this->post('/projek/projek-001/report/chapter-1',['section'=>'1.1','content'=>'Pengenalan projek contoh'])->assertRedirect('/projek/projek-001/report/chapter-1?section=1.1');
+        $this->post('/projek/projek-001/report/chapter-4',['section'=>'4.2.1','content'=>'Antara muka log masuk contoh'])->assertRedirect();
+        $this->get('/projek/projek-001/report/chapter-1?section=1.1')->assertSee('Pengenalan projek contoh');
+        $this->get('/projek/projek-001/report/print')->assertSee('Pengenalan projek contoh')->assertSee('Antara muka log masuk contoh')->assertSee('Isi Kandungan');
+        $this->post('/projek/projek-001/report/front',['section'=>'supervisor-declaration','content'=>'Pengesahan palsu'])->assertForbidden();
+        $this->post('/projek/projek-001/report/chapter-1',['section'=>'4.1','content'=>'Bahagian salah'])->assertSessionHasErrors('section');
+        $this->get('/projek/projek-001/report/chapter-6')->assertNotFound();
+        $this->withSession($this->supervisor())->post('/projek/projek-001/report/front',['section'=>'supervisor-declaration','content'=>'Semakan penyelia'])->assertRedirect();
+        $this->post('/projek/projek-001/report/chapter-1',['section'=>'1.1','content'=>'Ubah teks pelajar'])->assertForbidden();
+        $this->get('/projek/projek-001/report/front?section=supervisor-declaration')->assertSee('Semakan penyelia');
+    }
+    public function test_report_images_are_private_and_appear_in_print(): void
+    {
+        Storage::fake('local');
+        $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6ksAAAAAASUVORK5CYII=');
+        $this->withSession($this->student())->post('/projek/projek-001/report/chapter-3',[
+            'section'=>'3.3.4',
+            'content'=>'Rajah hubungan entiti',
+            'images'=>[UploadedFile::fake()->createWithContent('erd.png',$png)],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->get('/projek/projek-001/report/chapter-3?section=3.3.4')->assertSee('erd.png');
+        $this->get('/projek/projek-001/report/chapter-3/images/3.3.4/0')->assertOk();
+        $this->get('/projek/projek-001/report/print')->assertSee('erd.png');
+        $this->get('/projek/projek-002/report/chapter-3/images/3.3.4/0')->assertNotFound();
+        $this->get('/projek/projek-001/report/chapter-3/images/3.3.4/1')->assertNotFound();
+        $this->post('/projek/projek-001/report/chapter-3',[
+            'section'=>'3.3.4',
+            'images'=>[UploadedFile::fake()->create('invalid.pdf',1,'application/pdf')],
+        ])->assertSessionHasErrors('images.0');
+    }
+
+    public function test_meeting_defaults_drafts_and_approval_lock_for_both_phases(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-23 14:35:00','Asia/Kuala_Lumpur'));
+        foreach ([1,2] as $phase) {
+            $base='/projek/projek-001/buku-log/pta'.$phase;
+            $key=$phase===1?'meetings':'meetings_pta2';
+            $this->withSession($this->student())->post($base.'/schedule',[])->assertRedirect();
+            $entries=session('demo_records.projek-001')[$key];
+            $n=max(array_keys($entries));
+            $this->assertSame('2026-11-23',$entries[$n]['meeting_date']);
+            $this->assertSame('Isnin',$entries[$n]['day_label']);
+            $this->assertSame('14:35',$entries[$n]['meeting_time']);
+            $this->get($base.'/schedule')->assertSee('<th scope="col">Status</th>',false)->assertSee('Draf');
+            $this->post($base.'/meeting',['meeting'=>$n,'discussion_summary'=>'Draf untuk semakan','supervisor_name'=>'Penyelia palsu','department_programme'=>'Program palsu','supervisor_user'=>'intruder'])->assertRedirect();
+            $entry=session('demo_records.projek-001')[$key][$n];
+            $this->assertSame('Pn. Faridah binti Hassan',$entry['supervisor_name']);
+            $this->assertSame('Teknologi Komputeran',$entry['department_programme']);
+            $this->withSession($this->supervisor())->get($base.'/meeting?meeting='.$n)->assertSee('Draf untuk semakan');
+            $this->post($base.'/meeting',['meeting'=>$n,'action'=>'approve'])->assertStatus(409);
+            $this->withSession($this->student())->post($base.'/meeting',['meeting'=>$n,'action'=>'approve','discussion_summary'=>'Versi diluluskan'])->assertRedirect();
+            $signed=session('demo_records.projek-001')[$key][$n];
+            $this->assertSame('student-1',$signed['approvals']['student']['user_id']);
+            $this->assertSame('Aisyah',$signed['approvals']['student']['signature']);
+            $this->get($base.'/schedule')->assertSee('Menunggu kelulusan penyelia');
+            $this->get($base.'/meeting?meeting='.$n)->assertSee('Simpan draf')->assertSee('Rekod masih boleh diedit');
+            $this->post($base.'/meeting',['meeting'=>$n,'discussion_summary'=>'Versi diluluskan'])->assertRedirect();
+            $this->assertNotEmpty(session('demo_records.projek-001')[$key][$n]['approvals']['student']);
+            $this->post($base.'/meeting',['meeting'=>$n,'discussion_summary'=>'Draf disemak semula'])->assertRedirect();
+            $this->assertEmpty(session('demo_records.projek-001')[$key][$n]['approvals']['student']??null);
+            $this->get($base.'/schedule')->assertSee('Draf')->assertDontSee('Menunggu kelulusan penyelia');
+            $this->withSession($this->supervisor())->post($base.'/meeting',['meeting'=>$n,'action'=>'approve'])->assertStatus(409);
+            $this->withSession($this->student())->post($base.'/meeting',['meeting'=>$n,'action'=>'approve','discussion_summary'=>'Versi diluluskan'])->assertRedirect();
+            $this->withSession(['actor'=>['id'=>'supervisor-other','role'=>'supervisor','name'=>'Other']])->post($base.'/meeting',['meeting'=>$n,'action'=>'approve'])->assertNotFound();
+            $this->withSession(['actor'=>['id'=>'supervisor-1','role'=>'supervisor','name'=>'Pn. Faridah binti Hassan']])->post($base.'/meeting',['meeting'=>$n,'action'=>'approve','discussion_summary'=>'Cuba ganti'])->assertRedirect();
+            $approved=session('demo_records.projek-001')[$key][$n];
+            $this->assertSame('Versi diluluskan',$approved['discussion_summary']);
+            $this->assertSame('Faridah',$approved['approvals']['supervisor']['signature']);
+            $this->get($base.'/schedule')->assertSee('Diluluskan')->assertDontSee('Menunggu kelulusan penyelia');
+            $this->post($base.'/meeting',['meeting'=>$n,'action'=>'approve'])->assertStatus(409);
+            $this->withSession($this->student())->post($base.'/meeting',['meeting'=>$n,'discussion_summary'=>'Cuba ubah selepas penyelia'])->assertForbidden();
+            $this->post($base.'/meeting',['meeting'=>$n,'action'=>'approve'])->assertForbidden();
+            $this->get($base.'/meeting?meeting='.$n)->assertSee('Rekod ini dikunci')->assertDontSee('Simpan draf');
+        }
+        $this->travelBack();
+    }
+    public function test_signature_names_skip_common_first_names_for_either_role(): void
+    {
+        foreach (['Nur Aisyah'=>'Aisyah','Muhammad Danish'=>'Danish','Mohammad Hakim'=>'Hakim','Ahmad Farid'=>'Farid','Pn. Nur Faridah'=>'Faridah','En. Muhammad Ali'=>'Ali','Dr. Mohammad Amir'=>'Amir','Puan Ahmad Hana'=>'Hana','NUR Aisyah'=>'Aisyah','Faridah Hassan'=>'Faridah','Ahmad'=>'Ahmad'] as $name=>$expected) {
+            $this->assertSame($expected,\App\Support\SignatureName::from($name));
+        }
     }
 }

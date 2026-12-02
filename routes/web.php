@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\LogbookController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SlideController;
 use App\Http\Middleware\LocalPreview;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,12 @@ Route::middleware(LocalPreview::class)->group(function () {
     Route::post('/logout', [LogbookController::class,'logout'])->name('logout');
     Route::get('/projek', [LogbookController::class,'projects'])->name('projects');
     Route::get('/projek/{project}/lampiran/{section}/{index}',[LogbookController::class,'attachment'])->whereNumber(['section','index'])->name('attachment');
+    Route::put('/projek/{project}/text-review/{key}', \App\Http\Controllers\TextReviewController::class)->name('text-review');
+    Route::get('/projek/{project}/report',[ReportController::class,'index'])->name('report.index');
+    Route::get('/projek/{project}/report/print',[ReportController::class,'print'])->name('report.print');
+    Route::get('/projek/{project}/report/{chapter}/images/{section}/{index}',[ReportController::class,'image'])->whereNumber('index')->name('report.image');
+    Route::get('/projek/{project}/report/{chapter}',[ReportController::class,'show'])->name('report.chapter');
+    Route::post('/projek/{project}/report/{chapter}',[ReportController::class,'save'])->name('report.chapter.save');
     Route::post('/projek/{project}/slides',[SlideController::class,'store'])->name('slides.store');
     Route::post('/projek/{project}/slides/{item}/pages',[SlideController::class,'addPages'])->name('slides.pages.store');
     Route::post('/projek/{project}/slides/{item}/pages/{index}/move',[SlideController::class,'movePage'])->whereNumber('index')->name('slides.pages.move');

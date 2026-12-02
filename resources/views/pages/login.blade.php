@@ -1,7 +1,7 @@
 @extends('layouts.app',['page'=>'login','title'=>'Log masuk'])
 @section('content')
 <main id="main" class="login-layout">
-<section class="login-identity" aria-label="SPARTA"><div class="brand"><span class="brand-mark" aria-hidden="true">S</span><div><div class="brand-name">SPARTA</div><div class="brand-sub">Sistem Pengurusan Projek Tahun Akhir</div></div></div><div class="login-title"><h1>SPARTA.</h1><p>Sistem Pengurusan Projek Tahun Akhir untuk pelajar dan penyelia.</p><div class="login-bookline"><span>Projek Tahun Akhir 1</span><span>Semester 3</span></div></div><p class="login-identity-footer">Kolej Vokasional Sungai Petani 1</p></section>
+<section class="login-identity" aria-label="SPARTA"><div class="brand"><img class="brand-mark" src="{{ asset('images/sparta-logo.png') }}" alt="Logo SPARTA" width="64" height="64"><div><div class="brand-name">SPARTA</div><div class="brand-sub">Sistem Pengurusan Projek Tahun Akhir</div></div></div><div class="login-title"><h1>SPARTA.</h1><p>Sistem Pengurusan Projek Tahun Akhir untuk pelajar dan penyelia.</p><div class="login-bookline"><span>Projek Tahun Akhir 1</span><span>Semester 3</span></div></div><p class="login-identity-footer">Kolej Vokasional Sungai Petani 1</p></section>
 <section class="login-form-side" x-data="{showPassword:false, login:@js(old('login_identifier','')), password:''}"><h2>Log masuk</h2><p class="intro">Akses buku log menggunakan akaun anda.</p>
 @if($errors->any())<div class="notice error" role="alert"><x-icon name="alert-circle"/><p>{{ $errors->first() }}</p></div>@endif
 <form method="post" action="{{ route('login.store') }}">@csrf
