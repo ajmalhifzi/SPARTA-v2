@@ -15,4 +15,3 @@
 .review-panel footer { display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem }
 .review-message { color:var(--ink);font-size:.8rem }
 @media print { .review-tools,.review-panel,.review-message,.review-mirror { display:none!important } }
-

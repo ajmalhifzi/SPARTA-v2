@@ -1,0 +1,30 @@
+FROM node:24-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM dunglas/frankenphp:1-php8.5-alpine AS php-base
+RUN install-php-extensions pdo_pgsql bcmath intl zip opcache mbstring
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+FROM php-base AS dependencies
+WORKDIR /app
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY . .
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+FROM php-base AS runtime
+WORKDIR /app
+COPY --from=dependencies /app /app
+COPY --from=assets /app/public/build /app/public/build
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY deploy/start.sh /usr/local/bin/sparta-start
+COPY deploy/php.ini /usr/local/etc/php/conf.d/sparta.ini
+RUN chmod +x /usr/local/bin/sparta-start
+ENV PORT=80 APP_ENV=preview APP_DEBUG=false APP_LOCALE=ms LOGBOOK_DEMO=true LOGBOOK_HOSTED_PREVIEW=true
+ENV LARAVEL_STORAGE_PATH=/tmp/sparta-storage VIEW_COMPILED_PATH=/tmp/sparta-storage/framework/views
+ENV SESSION_DRIVER=file SESSION_ENCRYPT=true SESSION_SECURE_COOKIE=true CACHE_STORE=array QUEUE_CONNECTION=sync LOG_CHANNEL=stderr
+EXPOSE 80
+CMD ["/usr/local/bin/sparta-start"]

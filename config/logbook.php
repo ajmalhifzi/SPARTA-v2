@@ -1,6 +1,7 @@
 <?php
 return [
     'demo' => env('LOGBOOK_DEMO', false),
+    'hosted_preview' => env('LOGBOOK_HOSTED_PREVIEW', false),
     'sections' => [1 => 'Pengenalan Projek', 'Pernyataan Masalah', 'Objektif Projek', 'Tujuan Projek', 'Skop Projek', 'Literatur', 'Metodologi', 'Anggaran Kos', 'Perancangan Pelaksanaan Projek', 'Carta Gantt Pelaksanaan Projek', 'Jangkaan Hasil', 'Rujukan', 'Lampiran'],
     'components' => ['Laporan Kertas Cadangan' => 60, 'Buku Log PTA 1' => 5, 'Pembentangan PTA 1' => 25, 'Kemajuan Projek' => 10],
     'pages' => [

@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        if (config('logbook.hosted_preview') && $this->app->environment('preview')) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
     }
 }

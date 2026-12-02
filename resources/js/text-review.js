@@ -204,4 +204,3 @@ function setup(root) {
     draw();
 }
 document.querySelectorAll('[data-review]').forEach(setup);
-
